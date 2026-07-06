@@ -11,7 +11,7 @@ const ROLES = ["Owner", "Admin", "Marketer", "Viewer"];
 const CURRENCIES = ["USD", "EUR", "GBP", "NGN", "GHS", "KES", "ZAR"];
 
 export default function Settings() {
-  const { state, plan, updateUser, updateSettings, resetDemoData, toast } = useStore();
+  const { state, plan, cloudEnabled, updateUser, updateSettings, resetDemoData, toast } = useStore();
   const user = state.user!;
   const s = state.settings;
   const nextBillingDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString("en-US", {
@@ -246,15 +246,19 @@ export default function Settings() {
           </form>
         </div>
 
-        {/* Demo data */}
+        {/* Sample data */}
         <div className="card p-6 sm:p-7 border-amber-200">
-          <h2 className="font-bold text-navy-900 mb-2">Demo data</h2>
-          <p className="text-sm text-slate-500 mb-4">Restore the original sample projects, audits, UTMs, and reports. Your account stays logged in.</p>
+          <h2 className="font-bold text-navy-900 mb-2">Sample data</h2>
+          <p className="text-sm text-slate-500 mb-4">
+            {cloudEnabled
+              ? "Load a set of example projects, audits, UTMs, and reports into your account to explore the app. This replaces any existing data and doesn't count against your monthly audit quota."
+              : "Restore the original sample projects, audits, UTMs, and reports. Your account stays logged in."}
+          </p>
           <button
-            onClick={() => { resetDemoData(); toast("Sample data restored."); }}
+            onClick={() => { resetDemoData(); toast(cloudEnabled ? "Loading sample data…" : "Sample data restored."); }}
             className="btn-secondary"
           >
-            <RotateCcw className="h-4 w-4" /> Reset sample data
+            <RotateCcw className="h-4 w-4" /> {cloudEnabled ? "Load sample data" : "Reset sample data"}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import AppLayout from "./components/AppLayout";
 import PublicLayout from "./components/PublicLayout";
 import { useStore } from "./lib/store";
@@ -24,7 +25,19 @@ import Settings from "./pages/Settings";
 import Admin from "./pages/Admin";
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { state } = useStore();
+  const { state, authReady } = useStore();
+  // In cloud mode, wait for the session check before deciding — avoids a
+  // flash-redirect to /login on refresh while the session is still loading.
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-3 text-slate-400">
+          <Loader2 className="h-6 w-6 animate-spin text-brand-500" />
+          <span className="text-sm font-medium">Loading your workspace…</span>
+        </div>
+      </div>
+    );
+  }
   if (!state.user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }

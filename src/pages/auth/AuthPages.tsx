@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CheckCircle2, Chrome, Github } from "lucide-react";
+import { CheckCircle2, Chrome, Github, Loader2 } from "lucide-react";
 import { Logo } from "../../components/ui";
 import { useStore } from "../../lib/store";
 import { isValidEmail } from "../../lib/types";
@@ -62,14 +62,17 @@ function SocialButtons() {
 }
 
 export function Signup() {
-  const { login, toast } = useStore();
+  const { login, signUp, cloudEnabled, toast } = useStore();
   const navigate = useNavigate();
   const [name, setName] = useState("");
+  const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [confirmSent, setConfirmSent] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!name.trim()) errs.name = "Please enter your full name.";
@@ -77,10 +80,43 @@ export function Signup() {
     if (password.length < 8) errs.password = "Password must be at least 8 characters.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    login(email.trim(), name.trim(), "free");
-    toast(`Welcome to LaunchCheck AI, ${name.split(" ")[0]}! You're on the Free plan — your first audit is on us.`);
+
+    if (!cloudEnabled) {
+      login(email.trim(), name.trim(), "free");
+      toast(`Welcome to LaunchCheck AI, ${name.split(" ")[0]}! You're on the Free plan — your first audit is on us.`);
+      navigate("/app");
+      return;
+    }
+
+    setBusy(true);
+    const res = await signUp(email, password, name, company);
+    setBusy(false);
+    if (res.error) {
+      setErrors({ email: res.error });
+      return;
+    }
+    if (res.needsConfirmation) {
+      setConfirmSent(true);
+      return;
+    }
+    toast(`Welcome to LaunchCheck AI, ${name.split(" ")[0]}! Setting up your workspace…`);
     navigate("/app");
   };
+
+  if (confirmSent) {
+    return (
+      <AuthShell
+        title="Confirm your email"
+        subtitle="One quick step before you're in."
+        footer={<>Already confirmed? <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">Log in</Link></>}
+      >
+        <div className="rounded-xl border border-accent-200 bg-accent-50 p-5 text-sm text-accent-800">
+          <p className="font-semibold">Check your inbox</p>
+          <p className="mt-1">We sent a confirmation link to <span className="font-medium">{email}</span>. Click it, then log in to reach your workspace.</p>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
@@ -96,6 +132,10 @@ export function Signup() {
           {errors.name && <p className="field-error">{errors.name}</p>}
         </div>
         <div>
+          <label className="label" htmlFor="su-company">Company <span className="font-normal text-slate-400">(optional)</span></label>
+          <input id="su-company" className="input" placeholder="Your agency or business" value={company} onChange={(e) => setCompany(e.target.value)} />
+        </div>
+        <div>
           <label className="label" htmlFor="su-email">Work email</label>
           <input id="su-email" type="email" className="input" placeholder="you@agency.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           {errors.email && <p className="field-error">{errors.email}</p>}
@@ -105,27 +145,44 @@ export function Signup() {
           <input id="su-pass" type="password" className="input" placeholder="At least 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} />
           {errors.password && <p className="field-error">{errors.password}</p>}
         </div>
-        <button type="submit" className="btn-brand w-full !py-3">Create account</button>
+        <button type="submit" disabled={busy} className="btn-brand w-full !py-3">
+          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating account…</> : "Create account"}
+        </button>
       </form>
     </AuthShell>
   );
 }
 
 export function Login() {
-  const { login, toast } = useStore();
+  const { login, signIn, cloudEnabled, toast } = useStore();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!isValidEmail(email)) errs.email = "Please enter a valid email address.";
     if (!password) errs.password = "Please enter your password.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    login(email.trim());
+
+    if (!cloudEnabled) {
+      login(email.trim());
+      toast("Welcome back!");
+      navigate("/app");
+      return;
+    }
+
+    setBusy(true);
+    const res = await signIn(email, password);
+    setBusy(false);
+    if (res.error) {
+      setErrors({ password: res.error });
+      return;
+    }
     toast("Welcome back!");
     navigate("/app");
   };
@@ -157,27 +214,42 @@ export function Login() {
           <input id="li-pass" type="password" className="input" placeholder="Your password" value={password} onChange={(e) => setPassword(e.target.value)} />
           {errors.password && <p className="field-error">{errors.password}</p>}
         </div>
-        <button type="submit" className="btn-brand w-full !py-3">Log in</button>
-        <button type="button" onClick={demoLogin} className="btn-secondary w-full !py-3">
-          Explore the demo workspace
+        <button type="submit" disabled={busy} className="btn-brand w-full !py-3">
+          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Logging in…</> : "Log in"}
         </button>
+        {!cloudEnabled && (
+          <button type="button" onClick={demoLogin} className="btn-secondary w-full !py-3">
+            Explore the demo workspace
+          </button>
+        )}
       </form>
     </AuthShell>
   );
 }
 
 export function ForgotPassword() {
+  const { requestPasswordReset, cloudEnabled } = useStore();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isValidEmail(email)) {
       setError("Please enter a valid email address.");
       return;
     }
     setError("");
+    if (cloudEnabled) {
+      setBusy(true);
+      const res = await requestPasswordReset(email);
+      setBusy(false);
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+    }
     setSent(true);
   };
 
@@ -190,8 +262,8 @@ export function ForgotPassword() {
       {sent ? (
         <div className="rounded-xl border border-accent-200 bg-accent-50 p-5 text-sm text-accent-800">
           <p className="font-semibold">Check your inbox</p>
-          <p className="mt-1">If an account exists for <span className="font-medium">{email}</span>, a reset link is on its way. It expires in 30 minutes.</p>
-          <Link to="/reset-password" className="btn-brand mt-4">Simulate reset link</Link>
+          <p className="mt-1">If an account exists for <span className="font-medium">{email}</span>, a reset link is on its way. Open it to choose a new password.</p>
+          {!cloudEnabled && <Link to="/reset-password" className="btn-brand mt-4">Simulate reset link</Link>}
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" noValidate>
@@ -200,7 +272,9 @@ export function ForgotPassword() {
             <input id="fp-email" type="email" className="input" placeholder="you@agency.com" value={email} onChange={(e) => setEmail(e.target.value)} />
             {error && <p className="field-error">{error}</p>}
           </div>
-          <button type="submit" className="btn-brand w-full !py-3">Send reset link</button>
+          <button type="submit" disabled={busy} className="btn-brand w-full !py-3">
+            {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending…</> : "Send reset link"}
+          </button>
         </form>
       )}
     </AuthShell>
@@ -209,18 +283,28 @@ export function ForgotPassword() {
 
 export function ResetPassword() {
   const navigate = useNavigate();
-  const { toast } = useStore();
+  const { toast, updatePassword, cloudEnabled } = useStore();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (password.length < 8) errs.password = "Password must be at least 8 characters.";
     if (confirm !== password) errs.confirm = "Passwords do not match.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
+    if (cloudEnabled) {
+      setBusy(true);
+      const res = await updatePassword(password);
+      setBusy(false);
+      if (res.error) {
+        setErrors({ password: res.error });
+        return;
+      }
+    }
     toast("Password updated. You can now log in.");
     navigate("/login");
   };
@@ -242,7 +326,9 @@ export function ResetPassword() {
           <input id="rp-confirm" type="password" className="input" placeholder="Repeat the password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           {errors.confirm && <p className="field-error">{errors.confirm}</p>}
         </div>
-        <button type="submit" className="btn-brand w-full !py-3">Update password</button>
+        <button type="submit" disabled={busy} className="btn-brand w-full !py-3">
+          {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Updating…</> : "Update password"}
+        </button>
       </form>
     </AuthShell>
   );
