@@ -31,7 +31,7 @@ const NAV = [
 const PLAN_LABELS: Record<string, string> = { free: "Free", basic: "Basic", pro: "Pro", agency: "Agency" };
 
 export default function AppLayout() {
-  const { state, logout } = useStore();
+  const { state, logout, isAdmin } = useStore();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const user = state.user;
@@ -41,9 +41,11 @@ export default function AppLayout() {
     navigate("/");
   };
 
+  const navItems = NAV.filter((item) => item.to !== "/app/admin" || isAdmin);
+
   const nav = (
     <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-      {NAV.map(({ to, label, icon: Icon, end }) => (
+      {navItems.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}

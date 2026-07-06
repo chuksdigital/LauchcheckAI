@@ -24,6 +24,12 @@ import PricingPage from "./pages/PricingPage";
 import Settings from "./pages/Settings";
 import Admin from "./pages/Admin";
 
+function RequireAdmin({ children }: { children: ReactNode }) {
+  const { isAdmin } = useStore();
+  if (!isAdmin) return <Navigate to="/app" replace />;
+  return <>{children}</>;
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { state, authReady } = useStore();
   // In cloud mode, wait for the session check before deciding — avoids a
@@ -96,7 +102,7 @@ export default function App() {
           <Route path="reports/:id" element={<ReportView />} />
           <Route path="pricing" element={<PricingPage />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="admin" element={<Admin />} />
+          <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

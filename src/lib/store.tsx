@@ -30,6 +30,8 @@ interface StoreValue {
   authReady: boolean;
   /** Whether Supabase is configured (real accounts) vs. demo/localStorage mode. */
   cloudEnabled: boolean;
+  /** Whether the current user may see the founder/admin view. */
+  isAdmin: boolean;
   toasts: Toast[];
   toast: (text: string, tone?: Toast["tone"]) => void;
   /** Demo-mode instant login (only used when cloud is disabled). */
@@ -174,6 +176,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const auditsRemaining = Math.max(0, plan.auditLimit - state.auditsUsedThisMonth);
     const userId = state.user?.id;
 
+    // Admin/founder view is restricted to an allowlist of emails in cloud mode.
+    // In demo mode there is only ever the single local user, so it stays visible.
+    const adminEmails = ((import.meta.env.VITE_ADMIN_EMAILS as string | undefined) || "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const isAdmin = !cloudEnabled || (!!state.user && adminEmails.includes(state.user.email.toLowerCase()));
+
     // Fire-and-forget cloud write with a friendly error toast.
     const persist = (thunk: () => Promise<void>) => {
       if (!cloudEnabled) return;
@@ -189,6 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       auditsRemaining,
       authReady,
       cloudEnabled,
+      isAdmin,
       toasts,
       toast,
 
